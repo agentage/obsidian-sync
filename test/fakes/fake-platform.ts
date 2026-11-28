@@ -15,6 +15,7 @@ const unauthorized: PlatformReply = {
 
 export class FakePlatform {
   token = GOOD_TOKEN;
+  redirect?: number; // answer every authed call with this 3xx
   gitEndpoint: string;
   readonly memories = [
     { name: 'work', files: 4, folders: 1, sizeBytes: 9, updated: '2026-11-28', version: 'a' },
@@ -31,6 +32,7 @@ export class FakePlatform {
   handle(method: string, url: string, headers?: Record<string, string>): PlatformReply {
     const bearer = headers?.Authorization ?? '';
     if (!this.token || bearer !== `Bearer ${this.token}`) return unauthorized;
+    if (this.redirect) return { status: this.redirect, json: null };
     const { pathname } = new URL(url);
     if (pathname === '/api/memory/sync') return this.resolution();
     if (pathname === '/api/memory/memories' && method === 'GET')

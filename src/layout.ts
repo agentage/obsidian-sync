@@ -20,9 +20,9 @@ export const PLATFORM_SYNC_PATH = '/api/memory/sync';
 export const PROBE_TIMEOUT_MS = 5000;
 
 const LABEL = '[a-z0-9]([a-z0-9-]*[a-z0-9])?';
-const SITE_HOST = new RegExp(`^${LABEL}(\\.${LABEL})*(:[0-9]{1,5})?$`);
+const SITE_HOST = new RegExp(`^${LABEL}(\\.${LABEL})+(:[0-9]{1,5})?$`);
 
-/** A bare host name with an optional port: no scheme, path, user part or other characters. */
+/** A host name of two labels or more with an optional port: no scheme, path or user part. */
 export const isSiteHost = (site: string): boolean => SITE_HOST.test(site);
 
 export const platformOrigin = (site: string): string => `https://platform.${site}`;
@@ -69,10 +69,29 @@ export function isAllowedGitEndpoint(raw: string, site: string): boolean {
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
 
-// 200 with a resolution, or the 401 envelope a token-guarded route sends: the route exists.
+// The platform's own 401: {"success":false,"error":{"code":"UNAUTHORIZED","message":...}}.
+const isPlatform401 = (json: unknown): boolean =>
+  isObject(json) &&
+  json.success === false &&
+  isObject(json.error) &&
+  json.error.code === 'UNAUTHORIZED' &&
+  typeof json.error.message === 'string';
+
+// 200 with a resolution, or the platform's 401 envelope: the route exists.
 const answers = (r: { status: number; json: unknown }): boolean =>
   (r.status === 200 && isObject(r.json) && typeof r.json.git_endpoint === 'string') ||
-  (r.status === 401 && isObject(r.json) && r.json.success === false);
+  (r.status === 401 && isPlatform401(r.json));
+
+export const isRedirect = (status: number): boolean => status >= 300 && status < 400;
+
+/** Wrap a token-bearing GET: a 3xx it can see is refused, so the token never follows it. */
+export const refuseRedirects =
+  <A extends unknown[], R extends { status: number }>(get: (...args: A) => Promise<R>) =>
+  async (...args: A): Promise<R> => {
+    const res = await get(...args);
+    if (isRedirect(res.status)) throw new Error(`refused a redirect (HTTP ${res.status})`);
+    return res;
+  };
 
 const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolve, reject) => {

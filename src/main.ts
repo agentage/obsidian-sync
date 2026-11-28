@@ -12,6 +12,7 @@ import { AgentageMemorySettingTab, type SettingsHost } from './settings-tab';
 import { applyVaultsConfig, type ApplyResult } from './vaults-config';
 import { createGitClient } from './git/git-client';
 import { requestUrlHttpClient } from './git/http-requesturl';
+import { refuseGitRedirects } from './git/no-redirect';
 import { VaultFs } from './git/vault-fs';
 import { mergeNote } from './git/merge-note';
 import { createSyncController, type SyncController, type SyncStatus } from './sync-controller';
@@ -41,7 +42,9 @@ import {
   PLATFORM_SYNC_PATH,
   discoverLayout,
   isAllowedGitEndpoint,
+  isRedirect,
   layoutOf,
+  refuseRedirects,
   platformOrigin,
   type Layout,
   type LayoutKind,
@@ -89,6 +92,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   private platformResolver!: HostResolver;
   // Set when the sign-in probe found the platform layout: the settings show the token field.
   private askToken = false;
+  private probing = false; // a second Sign in click during the probe does nothing
   private syncState: SyncStatus = 'idle';
   private syncMsg?: string;
   private lastVault?: string; // the server vault name we last synced (for the dashboard link)
@@ -249,10 +253,11 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
       if (secrets.get(id) === null) this.secretCache.set(id, '');
     const site = this.activeFqdn;
     const syncUrl = `${platformOrigin(site)}${PLATFORM_SYNC_PATH}`;
+    const get = refuseRedirects(this.getJson);
     this.tokenAuth = createTokenAuth({
       secrets,
       site,
-      verify: async (token) => (await this.getJson(syncUrl, token)).status,
+      verify: async (token) => (await get(syncUrl, token)).status,
       notify: (m) => new Notice(m),
       onChange: () => this.onAuthChanged(),
       onSignedIn: () => this.autoSyncOnReady(true),
@@ -260,7 +265,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     const accept = (gitEndpoint: string) => isAllowedGitEndpoint(gitEndpoint, site);
     const now = () => Date.now();
     const origin = platformOrigin(site);
-    this.platformResolver = new HostResolver(origin, this.getJson, now, PLATFORM_SYNC_PATH, accept);
+    this.platformResolver = new HostResolver(origin, get, now, PLATFORM_SYNC_PATH, accept);
   }
 
   // The held credential binds the hosts: a memory token uses only the platform host, an OAuth
@@ -449,6 +454,8 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
         headers: { Authorization: `Bearer ${token}` },
         throw: false,
       });
+      if (this.usesToken() && isRedirect(r.status))
+        return { ok: false, error: `Refused a redirect (HTTP ${r.status}).` };
       if (r.status < 200 || r.status >= 300) {
         await this.onRefused(r.status);
         const body = safeJson(r.text) as { error?: { message?: string } } | null;
@@ -485,6 +492,8 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
       }
       if (r.status === 404 || r.status === 405 || r.status === 503)
         return { ok: false, error: 'Creating memories is not available on the server yet.' };
+      if (this.usesToken() && isRedirect(r.status))
+        return { ok: false, error: `Refused a redirect (HTTP ${r.status}).` };
       await this.onRefused(r.status);
       const body = safeJson(r.text) as { error?: { message?: string } } | null;
       return { ok: false, error: body?.error?.message ?? `Create failed (HTTP ${r.status})` };
@@ -530,12 +539,22 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
 
   // The one probe of the platform host runs here, on the user's click: never on load.
   private async beginSignIn(): Promise<void> {
-    const kind = await discoverLayout(this.activeFqdn, (url) => this.getJson(url));
+    if (this.probing) return;
+    this.probing = true;
+    const kind = await discoverLayout(this.activeFqdn, (url) => this.getJson(url)).finally(
+      () => (this.probing = false)
+    );
     if (kind === 'legacy') return this.auth.startSignIn();
     this.askToken = true;
     this.onAuthChanged();
     this.openSettings();
     new Notice('Paste a memory token from the connect page to sign in.');
+  }
+  /** The way back from a wrong platform result: drop the token choice and use OAuth. */
+  signInWithBrowser(): void {
+    this.askToken = false;
+    this.onAuthChanged();
+    void this.auth.startSignIn();
   }
   wantsToken(): boolean {
     return this.askToken && !this.isSignedIn();
@@ -574,7 +593,8 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   }
 
   private makeController(fs: FsClient, dir: string, gitdir?: string): SyncController {
-    const client = createGitClient({ fs, http: requestUrlHttpClient }, agentageMergeDriver);
+    const http = this.usesToken() ? refuseGitRedirects(requestUrlHttpClient) : requestUrlHttpClient;
+    const client = createGitClient({ fs, http }, agentageMergeDriver);
     return createSyncController({
       client,
       fs,

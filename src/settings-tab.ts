@@ -28,6 +28,8 @@ export interface SettingsHost {
   connectUrl(): string;
   /** Check the pasted token against the server, then keep it in secret storage. */
   saveToken(raw: string): Promise<boolean>;
+  /** Leave the token path and sign in with OAuth in the browser. */
+  signInWithBrowser(): void;
 }
 
 export class AgentageMemorySettingTab extends PluginSettingTab {
@@ -107,6 +109,8 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
         );
     }
     connect.nameEl.addClass('ams-big');
+    // Both states keep room for two description lines, so a swap does not move the page.
+    connect.settingEl.addClass('ams-connect');
 
     // ---- Memory (only once signed in): a button that opens the chooser popup ----
     if (this.host.isSignedIn()) {
@@ -163,6 +167,9 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
           .setCta()
           .setButtonText('Save token')
           .onClick(() => void this.host.saveToken(value))
+      )
+      .addButton((b) =>
+        b.setButtonText('Sign in with browser').onClick(() => this.host.signInWithBrowser())
       );
     row.descEl.createDiv().createEl('a', {
       text: 'Make a token on the connect page',

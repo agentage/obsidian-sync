@@ -1,8 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { discoverLayout, isAllowedGitEndpoint, isSiteHost, layoutOf } from './layout';
+import { readFileSync } from 'node:fs';
+import {
+  discoverLayout,
+  isAllowedGitEndpoint,
+  isRedirect,
+  isSiteHost,
+  layoutOf,
+  refuseRedirects,
+} from './layout';
 
 const PROBE = 'https://platform.next.example.io/api/memory/sync';
-const envelope401 = { status: 401, json: { success: false, error: { code: 'UNAUTHORIZED' } } };
+// Exactly what platform.next.agentage.io/api/memory/sync answers to a GET with no token.
+const envelope401 = {
+  status: 401,
+  json: { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing token', agcid: 'x' } },
+};
 
 beforeEach(() => vi.stubGlobal('window', { setTimeout, clearTimeout }));
 afterEach(() => vi.unstubAllGlobals());
@@ -32,13 +44,21 @@ describe('layoutOf', () => {
 });
 
 describe('isSiteHost', () => {
-  it.each(['agentage.io', 'next.example.io', 'localhost', 'localhost:3010'])('accepts %s', (s) =>
+  it.each(['agentage.io', 'next.example.io', 'next.example.io:3010'])('accepts %s', (s) =>
     expect(isSiteHost(s)).toBe(true)
   );
-  it.each(['a.io@evil.com', 'evil.com/x', 'evil.com?x', '', '-a.io', 'a..io', 'A B'])(
-    'refuses %s',
-    (s) => expect(isSiteHost(s)).toBe(false)
-  );
+  it.each([
+    'a.io@evil.com',
+    'evil.com/x',
+    'evil.com?x',
+    '',
+    '-a.io',
+    'a..io',
+    'A B',
+    'com',
+    'localhost',
+    'localhost:3010',
+  ])('refuses %s', (s) => expect(isSiteHost(s)).toBe(false));
 });
 
 describe('isAllowedGitEndpoint', () => {
@@ -87,6 +107,16 @@ describe('discoverLayout', () => {
     ['a 200 HTML page', async () => ({ status: 200, json: null })],
     ['a 200 without git_endpoint', async () => ({ status: 200, json: { ok: true } })],
     ['a 401 that is not JSON', async () => ({ status: 401, json: null })],
+    ['a generic 401 envelope', async () => ({ status: 401, json: { success: false } })],
+    [
+      'a 401 with another code',
+      async () => ({ status: 401, json: { success: false, error: { code: 'X', message: 'm' } } }),
+    ],
+    [
+      'a 401 with no message',
+      async () => ({ status: 401, json: { success: false, error: { code: 'UNAUTHORIZED' } } }),
+    ],
+    ['a 302', async () => ({ status: 302, json: null })],
   ])('keeps the old hosts on %s', async (_name, get) => {
     await expect(discoverLayout('agentage.io', get)).resolves.toBe('legacy');
   });
@@ -100,5 +130,30 @@ describe('discoverLayout', () => {
     const get = vi.fn(async () => envelope401);
     await expect(discoverLayout('evil.com/x', get)).resolves.toBe('legacy');
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe('redirects on token requests', () => {
+  it('knows a 3xx', () => {
+    expect([300, 301, 302, 307, 308, 399].every(isRedirect)).toBe(true);
+    expect([200, 299, 400, 401].some(isRedirect)).toBe(false);
+  });
+
+  it('refuses a 3xx and passes other answers through', async () => {
+    const get = vi.fn(async (_u: string, _t?: string) => ({ status: 302, json: null }));
+    await expect(refuseRedirects(get)('https://x', 'tok')).rejects.toThrow('refused a redirect');
+    expect(get).toHaveBeenCalledWith('https://x', 'tok');
+    const ok = refuseRedirects(async () => ({ status: 401, json: 1 }));
+    await expect(ok()).resolves.toEqual({ status: 401, json: 1 });
+  });
+});
+
+describe('styles', () => {
+  const css = readFileSync('styles.css', 'utf8');
+  it('reserves two description lines on the connect row', () => {
+    expect(css).toMatch(/\.ams-connect \.setting-item-description \{\s*min-height:/);
+  });
+  it('styles the token input', () => {
+    expect(css).toMatch(/\.ams-token-input \{[^}]*width:/);
   });
 });

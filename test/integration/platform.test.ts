@@ -13,6 +13,7 @@ type TokenPlugin = {
   usesToken(): boolean;
   connectUrl(): string;
   saveToken(raw: string): Promise<boolean>;
+  signInWithBrowser(): void;
 };
 const tp = (h: Handles): TokenPlugin => h.plugin as unknown as TokenPlugin;
 const hosts = (h: Handles): string[] => [
@@ -77,6 +78,50 @@ describe('platform host', () => {
     expect(h.openedUrls).toEqual([]);
     expect(h.router.calls.some((c) => c.url.includes('auth.'))).toBe(false);
     expect(tp(h).connectUrl()).toBe('https://platform.test.local/memory/connect');
+  });
+
+  it('probes once when Sign in is clicked twice during the probe', async () => {
+    h = await bootReady({ platform: true });
+    h.plugin.openSignIn();
+    h.plugin.openSignIn();
+    await clickSignIn(h);
+    expect(h.router.calls.filter((c) => c.url.includes('platform.'))).toHaveLength(1);
+  });
+
+  it('goes back to OAuth with Sign in with browser', async () => {
+    h = await bootReady({ platform: true });
+    await clickSignIn(h);
+    tp(h).signInWithBrowser();
+    expect(tp(h).wantsToken()).toBe(false);
+    await vi.waitFor(() => {
+      if (h.openedUrls.length === 0) throw new Error('no authorize URL yet');
+    });
+    expect(h.openedUrls[0]).toContain('https://auth.test.local/');
+  });
+
+  it('refuses a redirect on token requests', async () => {
+    await signInWithToken();
+    h.platform!.redirect = 302;
+    expect(await h.plugin.listVaults()).toEqual({
+      ok: false,
+      error: 'Refused a redirect (HTTP 302).',
+    });
+    expect(await h.plugin.createVault('new')).toEqual({
+      ok: false,
+      error: 'Refused a redirect (HTTP 302).',
+    });
+    await h.plugin.selectVault(MEMORY);
+    const r = await h.plugin.syncNow();
+    expect(r.message).toContain('refused a redirect');
+    expect(h.plugin.isSignedIn()).toBe(true);
+  });
+
+  it('does not keep a token whose check is redirected', async () => {
+    h = await bootReady({ platform: true });
+    await clickSignIn(h);
+    h.platform!.redirect = 307;
+    expect(await tp(h).saveToken(GOOD_TOKEN)).toBe(false);
+    expect(h.plugin.isSignedIn()).toBe(false);
   });
 
   it('refuses a wrong token and keeps nothing', async () => {
