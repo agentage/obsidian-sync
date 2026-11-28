@@ -48,12 +48,20 @@ const platformLayout = (site: string): Layout => ({
 export const layoutOf = (kind: LayoutKind, site: string): Layout =>
   kind === 'platform' ? platformLayout(site) : legacyLayout(site);
 
+// URL.canParse needs a newer Electron than some installs run.
+const parseUrl = (raw: string): URL | null => {
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+};
+
 /** The token may go to the git host only when it is https, has no user part and is the site
  * or a subdomain of it (same port). */
 export function isAllowedGitEndpoint(raw: string, site: string): boolean {
-  if (!isSiteHost(site) || !URL.canParse(raw)) return false;
-  const url = new URL(raw);
-  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  const url = isSiteHost(site) ? parseUrl(raw) : null;
+  if (!url || url.protocol !== 'https:' || url.username || url.password) return false;
   const host = url.host.toLowerCase();
   const own = site.toLowerCase();
   return host === own || host.endsWith(`.${own}`);

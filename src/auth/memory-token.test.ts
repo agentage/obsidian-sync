@@ -91,6 +91,15 @@ describe('memory token sign-in', () => {
     expect(t.secrets.map.get(MEMORY_TOKEN_SECRET)).toBe('');
   });
 
+  it('clears a refused token without a notice when the caller reports it', async () => {
+    const t = setup();
+    await t.auth.save(TOKEN);
+    t.notify.mockClear();
+    await t.auth.refused(true);
+    expect(t.notify).not.toHaveBeenCalled();
+    expect(t.auth.isSignedIn()).toBe(false);
+  });
+
   it('blanks the token and its site on sign-out', async () => {
     const t = setup();
     await t.auth.save(TOKEN);

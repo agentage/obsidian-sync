@@ -21,7 +21,8 @@ export interface TokenAuth {
   isSignedIn(): boolean;
   getValidToken(): Promise<string | null>;
   save(raw: string): Promise<boolean>;
-  refused(): Promise<void>;
+  /** quiet: the caller shows the message itself (a sync result), so no second notice. */
+  refused(quiet?: boolean): Promise<void>;
   disconnect(): Promise<void>;
 }
 
@@ -85,10 +86,10 @@ async function saveToken(deps: TokenAuthDeps, raw: string): Promise<boolean> {
   return true;
 }
 
-async function refuseToken(deps: TokenAuthDeps): Promise<void> {
+async function refuseToken(deps: TokenAuthDeps, quiet: boolean): Promise<void> {
   if (!storedToken(deps)) return;
   clearToken(deps);
-  deps.notify(MSG.revoked);
+  if (!quiet) deps.notify(MSG.revoked);
   deps.onChange?.();
 }
 
@@ -102,6 +103,6 @@ export const createTokenAuth = (deps: TokenAuthDeps): TokenAuth => ({
   isSignedIn: () => storedToken(deps) !== null,
   getValidToken: async () => storedToken(deps),
   save: (raw) => saveToken(deps, raw),
-  refused: () => refuseToken(deps),
+  refused: (quiet = false) => refuseToken(deps, quiet),
   disconnect: () => signOut(deps),
 });

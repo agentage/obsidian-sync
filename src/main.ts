@@ -29,7 +29,14 @@ import { startLoopbackServer } from './auth/loopback-server';
 import type { HttpPost } from './auth/oauth';
 import type { GetJson } from './auth/discovery';
 import { HostResolver, buildRepoUrl, type SyncResolution } from './resolve-host';
-import { createTokenAuth, isRefusal, type TokenAuth } from './auth/memory-token';
+import {
+  MEMORY_TOKEN_SECRET,
+  MEMORY_TOKEN_SITE_SECRET,
+  MSG,
+  createTokenAuth,
+  isRefusal,
+  type TokenAuth,
+} from './auth/memory-token';
 import {
   PLATFORM_SYNC_PATH,
   discoverLayout,
@@ -237,6 +244,9 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   };
 
   private buildTokenAuth(secrets: SecretStore): void {
+    // Read the keyring once: layoutKind() asks for the token on every call.
+    for (const id of [MEMORY_TOKEN_SECRET, MEMORY_TOKEN_SITE_SECRET])
+      if (secrets.get(id) === null) this.secretCache.set(id, '');
     const site = this.activeFqdn;
     const syncUrl = `${platformOrigin(site)}${PLATFORM_SYNC_PATH}`;
     this.tokenAuth = createTokenAuth({
@@ -269,10 +279,11 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   }
 
   // A refused memory token is cleared once and the token field shows again: no retry loop.
-  private async onRefused(e: unknown): Promise<void> {
-    if (this.layoutKind() !== 'platform' || !isRefusal(e)) return;
+  private async onRefused(e: unknown, quiet = false): Promise<boolean> {
+    if (this.layoutKind() !== 'platform' || !isRefusal(e)) return false;
     this.askToken = true;
-    await this.tokenAuth.refused();
+    await this.tokenAuth.refused(quiet);
+    return true;
   }
 
   private setStatusBar(s: SyncStatus, msg?: string): void {
@@ -593,7 +604,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
       try {
         res = await this.resolver().resolve(token);
       } catch (e) {
-        await this.onRefused(e);
+        if (await this.onRefused(e, true)) return { ok: false, message: MSG.revoked };
         this.setStatusBar('error', (e as Error).message);
         return {
           ok: false,
@@ -620,7 +631,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
       );
       return { ok: true, message: `${syncedVault}: ${bits.join(' + ')}` };
     } catch (e) {
-      await this.onRefused(e);
+      if (await this.onRefused(e, true)) return { ok: false, message: MSG.revoked };
       return { ok: false, message: (e as Error).message };
     }
   }

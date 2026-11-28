@@ -4,7 +4,7 @@ vi.mock('obsidian', () => obsidianMockFactory());
 
 import { bootReady, signIn, MEMORY, type Handles } from './_helpers';
 import { GOOD_TOKEN } from '../fakes/fake-platform';
-import { MEMORY_TOKEN_SECRET } from '../../src/auth/memory-token';
+import { MEMORY_TOKEN_SECRET, MSG } from '../../src/auth/memory-token';
 
 // Layout discovery on the sign-in click, and memory token sign-in on the platform host.
 
@@ -138,7 +138,7 @@ describe('platform host', () => {
     await h.plugin.selectVault(MEMORY);
     h.platform!.revoke();
     const r = await h.plugin.syncNow();
-    expect(r.message).toContain('unauthorized');
+    expect(r).toEqual({ ok: false, message: MSG.revoked });
     expect(h.plugin.isSignedIn()).toBe(false);
   });
 
