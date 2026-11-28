@@ -66,16 +66,21 @@ export class HostResolver {
   constructor(
     private readonly bootstrapHost: string, // e.g. https://sync.agentage.io
     private readonly fetchJson: FetchJson,
-    private readonly now: Clock
+    private readonly now: Clock,
+    private readonly path = WELL_KNOWN,
+    // The platform layout refuses a git endpoint outside its site: the token goes there.
+    private readonly accept: (gitEndpoint: string) => boolean = () => true
   ) {}
 
   async resolve(token: string): Promise<SyncResolution> {
     if (this.cached && this.now() < this.cached.expiresAt) return this.cached.value;
-    const url = `${this.bootstrapHost.replace(/\/+$/, '')}${WELL_KNOWN}`;
+    const url = `${this.bootstrapHost.replace(/\/+$/, '')}${this.path}`;
     const res = await this.fetchJson(url, token);
     if (res.status === 401) throw new Error('resolution: unauthorized');
     if (res.status < 200 || res.status >= 300) throw new Error(`resolution: HTTP ${res.status}`);
     const value = parseResolution(res.json);
+    if (!this.accept(value.gitEndpoint))
+      throw new Error('resolution: git endpoint outside the site');
     this.cached = { value, expiresAt: this.now() + value.ttl * 1000 };
     return value;
   }

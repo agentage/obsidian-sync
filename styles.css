@@ -148,3 +148,13 @@
 .ams-sync-counts > div {
   font-variant-numeric: tabular-nums;
 }
+
+/* Connect row: room for two description lines in every state (no shift on the token swap). */
+.ams-connect .setting-item-description {
+  min-height: calc(2em * var(--line-height-normal));
+}
+
+.ams-token-input {
+  width: 16em;
+  font-family: var(--font-monospace);
+}
