@@ -21,6 +21,13 @@ export interface SettingsHost {
   chooseMemory(): void;
   /** The site host every origin derives from this session (drives the non-prod banner). */
   activeSiteFqdn(): string;
+  /** The sign-in probe found the platform host: show the token field instead of OAuth. */
+  wantsToken(): boolean;
+  /** Signed in (or signing in) with a memory token on the platform host. */
+  usesToken(): boolean;
+  connectUrl(): string;
+  /** Check the pasted token against the server, then keep it in secret storage. */
+  saveToken(raw: string): Promise<boolean>;
 }
 
 export class AgentageMemorySettingTab extends PluginSettingTab {
@@ -72,7 +79,11 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
     if (this.host.isSignedIn()) {
       connect
         .setName('Connected to Agentage')
-        .setDesc('Your account is linked. The sign-in token is stored privately on this device.')
+        .setDesc(
+          this.host.usesToken()
+            ? 'Signed in with a memory token. It is stored privately on this device.'
+            : 'Your account is linked. The sign-in token is stored privately on this device.'
+        )
         .addButton((b) =>
           b
             .setWarning()
@@ -82,6 +93,8 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
               this.display();
             })
         );
+    } else if (this.host.wantsToken()) {
+      this.tokenRow(connect);
     } else {
       connect
         .setName('Agentage Sync')
@@ -131,6 +144,30 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
 
     // The dev/testing host override (siteFqdn) is intentionally NOT editable here - set it
     // directly in data.json for a dev vault; it applies on the next Obsidian restart.
+  }
+
+  // Same one row as the sign-in button, so the page does not move when it swaps in.
+  private tokenRow(row: Setting): void {
+    let value = '';
+    row
+      .setName('Agentage Sync')
+      .setDesc('Paste a memory token. It is stored privately on this device.')
+      .addText((t) => {
+        t.inputEl.type = 'password';
+        t.inputEl.addClass('ams-token-input');
+        t.inputEl.setAttribute('aria-label', 'Memory token');
+        t.setPlaceholder('Memory token').onChange((v) => (value = v));
+      })
+      .addButton((b) =>
+        b
+          .setCta()
+          .setButtonText('Save token')
+          .onClick(() => void this.host.saveToken(value))
+      );
+    row.descEl.createDiv().createEl('a', {
+      text: 'Make a token on the connect page',
+      href: this.host.connectUrl(),
+    });
   }
 
   /** Add/remove an MCP scope, then persist. */

@@ -3,7 +3,7 @@ name: Prepare Release
 # Opens the chore(release) PR and arms auto-merge. The PR gate verifies it like
 # any PR, auto-merge lands it, release.yml publishes on the merge. The PR is
 # authored with PAT_TOKEN so pull_request workflows fire (GITHUB_TOKEN PRs fire
-# nothing). Dispatched by agentage/automation on Fridays or by hand any day.
+# nothing). Started by hand (workflow_dispatch); no schedule starts it.
 # No cron, no direct push, no secrets beyond the PAT. Red run = the alarm.
 on:
   workflow_dispatch:

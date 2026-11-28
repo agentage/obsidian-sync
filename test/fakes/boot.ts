@@ -8,6 +8,7 @@ import { FakeVault } from './fake-vault';
 import { fakeSecrets, type FakeSecrets } from './fake-secrets';
 import { FakeAuthServer, type FakeMemory } from './fake-auth-server';
 import { Router } from './router';
+import { FakePlatform } from './fake-platform';
 import { requestUrlMock, makeFakeApp } from './obsidian';
 
 // bootPlugin(): assemble the REAL AgentageMemoryPlugin against the fully-mocked host + fakes and
@@ -20,6 +21,7 @@ export interface BootOptions {
   files?: Record<string, string>;
   memories?: FakeMemory[];
   desktop?: boolean; // Platform.isDesktopApp; false -> obsidian:// deep-link sign-in path
+  platform?: boolean; // serve platform.<fqdn> (the new layout)
 }
 
 export interface Handles {
@@ -27,6 +29,7 @@ export interface Handles {
   auth: FakeAuthServer;
   vault: FakeVault;
   router: Router;
+  platform?: FakePlatform;
   secrets: FakeSecrets;
   configDir: string;
   /** URLs passed to window.open (the authorize redirect). */
@@ -48,7 +51,8 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
   const vault = new FakeVault(opts.files ?? {});
   const secrets = fakeSecrets();
   const auth = new FakeAuthServer({ memories: opts.memories ?? [] });
-  const router = new Router({ fqdn, auth });
+  const platform = opts.platform ? new FakePlatform(fqdn) : undefined;
+  const router = new Router({ fqdn, auth, platform });
 
   requestUrlMock.mockImplementation(router.requestUrl);
 
@@ -103,6 +107,7 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
     auth,
     vault,
     router,
+    platform,
     secrets,
     configDir,
     openedUrls,

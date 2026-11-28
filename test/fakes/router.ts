@@ -1,5 +1,6 @@
 import type { RequestUrlParam, RequestUrlResponse } from 'obsidian';
 import { FakeAuthServer } from './fake-auth-server';
+import type { FakePlatform } from './fake-platform';
 
 // The single requestUrl seam: every HTTP call the assembled plugin makes goes through here.
 // Dispatch by host to the right fake (sync. discovery, auth. AS, api. memories). Counts calls
@@ -8,10 +9,11 @@ import { FakeAuthServer } from './fake-auth-server';
 export interface RouterOptions {
   fqdn: string; // active site fqdn, e.g. 'test.local'
   auth: FakeAuthServer;
+  platform?: FakePlatform; // absent: platform.<fqdn> answers 404, as a site without it would
 }
 
 export class Router {
-  calls: Array<{ method: string; url: string }> = [];
+  calls: Array<{ method: string; url: string; headers?: Record<string, string> }> = [];
   private opts: RouterOptions;
 
   constructor(opts: RouterOptions) {
@@ -61,8 +63,11 @@ export class Router {
     const method = p.method ?? 'GET';
     const url = p.url;
     const body = typeof p.body === 'string' ? p.body : undefined;
-    this.calls.push({ method, url });
+    const headers = p.headers;
+    this.calls.push({ method, url, headers });
     const host = new URL(url).host;
+    if (this.opts.platform && host === `platform.${this.opts.fqdn}`)
+      return this.replyAuth(this.opts.platform.handle(method, url, headers));
 
     if (host === new URL(this.syncOrigin).host) return this.reply(200, this.resolution());
 
