@@ -46,7 +46,7 @@
     "builtin-modules": "^5.5.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-obsidianmd": "0.6.0",
     "eslint-plugin-prettier": "^5.5.7",
     "obsidian": "latest",
