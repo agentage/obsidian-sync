@@ -16,19 +16,8 @@ import { refuseGitRedirects } from './git/no-redirect';
 import { VaultFs } from './git/vault-fs';
 import { mergeNote } from './git/merge-note';
 import { createSyncController, type SyncController, type SyncStatus } from './sync-controller';
-import { CALLBACK_ACTION, createAuthFlow, type AuthFlow } from './auth/auth-flow';
-import {
-  createAuthStore,
-  type SecretStore,
-  ACCESS_TOKEN_SECRET,
-  REFRESH_TOKEN_SECRET,
-  EXPIRES_AT_SECRET,
-  CLIENT_ID_SECRET,
-} from './auth/token-store';
-import { createAuthJsonWriter, readAuthJsonState } from './auth/auth-json';
-import { startLoopbackServer } from './auth/loopback-server';
-import type { HttpPost } from './auth/oauth';
-import type { GetJson } from './auth/discovery';
+import type { SecretStore } from './auth/token-store';
+import { dropOldSession, OLD_SESSION_NOTICE } from './auth/old-session';
 import { HostResolver, buildRepoUrl, type SyncResolution } from './resolve-host';
 import {
   MEMORY_TOKEN_SECRET,
@@ -40,14 +29,12 @@ import {
 } from './auth/memory-token';
 import {
   PLATFORM_SYNC_PATH,
-  discoverLayout,
   isAllowedGitEndpoint,
   isRedirect,
   layoutOf,
   refuseRedirects,
   platformOrigin,
   type Layout,
-  type LayoutKind,
 } from './layout';
 import { parseMemoryList } from './memory-list';
 import { openMemoryChooser } from './memory-chooser';
@@ -75,8 +62,8 @@ const safeJson = (text: string): unknown => {
   }
 };
 
-// Agentage Sync plugin. Config page (writes ~/.agentage/vaults.json) + OAuth sign-in
-// (token in secretStorage/localStorage + ~/.agentage/auth.json) + desktop git sync.
+// Agentage Sync plugin. Config page (writes ~/.agentage/vaults.json) + memory token sign-in
+// (token in secretStorage) + desktop git sync, all on the platform host of the site.
 export default class AgentageMemoryPlugin extends Plugin implements SettingsHost {
   settings: AgentageMemorySettings = DEFAULT_SETTINGS;
   isDesktop = Platform.isDesktopApp;
@@ -86,19 +73,15 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   private statusDot?: HTMLElement;
   private statusEl?: HTMLElement; // optional label (e.g. "Choose memory"); empty otherwise
   private settingTab?: AgentageMemorySettingTab;
-  private auth!: AuthFlow;
   private tokenAuth!: TokenAuth;
-  private legacyResolver!: HostResolver;
   private platformResolver!: HostResolver;
-  // Set when the sign-in probe found the platform layout: the settings show the token field.
+  // Set by the Sign in click or a refused token: the settings show the token field.
   private askToken = false;
-  private probing = false; // a second Sign in click during the probe does nothing
   private syncState: SyncStatus = 'idle';
   private syncMsg?: string;
   private lastVault?: string; // the server vault name we last synced (for the dashboard link)
-  // In-memory mirror of the secret store: guarantees the sign-in round-trip works even
-  // if the OS keyring (secretStorage) is unavailable; persisted via secretStorage +
-  // ~/.agentage/auth.json. Hydrated from auth.json on desktop at load.
+  // In-memory mirror of the secret store: keeps the token for the session even when the
+  // OS keyring (secretStorage) is unavailable.
   private readonly secretCache = new Map<string, string>();
 
   async onload(): Promise<void> {
@@ -107,16 +90,9 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     if (this.activeFqdn !== PROD_SITE_FQDN)
       console.warn(`[Agentage Sync] non-production host active: ${this.activeFqdn}`);
     this.buildAuth();
-    await this.hydrateAuth();
 
     this.settingTab = new AgentageMemorySettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
-    this.registerObsidianProtocolHandler(CALLBACK_ACTION, (params) => {
-      console.debug('[Agentage Sync] OAuth callback received', { hasCode: !!params.code });
-      // Re-render + the sync popup are driven by auth-flow's onChange/onSignedIn, so the
-      // loopback path (which never hits this handler) gets the popup too.
-      void this.auth.handleCallback(params);
-    });
 
     // Ribbon + command open a modal action-picker (Sync now / Choose memory / dashboard).
     // Kept alongside the status-bar dot so the same actions survive when there's no status
@@ -151,15 +127,12 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   activeSiteFqdn(): string {
     return this.activeFqdn;
   }
-  private origin(sub: string): string {
-    return `https://${sub}.${this.activeFqdn}`;
-  }
 
   private buildAuth(): void {
     // Token store: an in-memory cache (always works in-session) mirrored to Obsidian's
     // encrypted secretStorage, never data.json/vaults.json. secretStorage can THROW when
     // the OS keyring is unavailable (common on headless/keyring-less Linux) - we log and
-    // keep the token in the cache + ~/.agentage/auth.json so sign-in still works.
+    // keep the token in the cache so sign-in still works for the session.
     const ss = (
       this.app as unknown as {
         secretStorage?: {
@@ -168,8 +141,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
         };
       }
     ).secretStorage;
-    if (!ss)
-      console.warn('[Agentage Sync] app.secretStorage unavailable; using in-memory + auth.json');
+    if (!ss) console.warn('[Agentage Sync] app.secretStorage unavailable; using in-memory only');
     const secrets: SecretStore = {
       get: (id) => {
         const cached = this.secretCache.get(id);
@@ -190,53 +162,11 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
         try {
           ss?.setSecret(id, value);
         } catch (e) {
-          console.error(
-            '[Agentage Sync] secretStorage.setSecret failed (kept in memory + auth.json):',
-            e
-          );
+          console.error('[Agentage Sync] secretStorage.setSecret failed (kept in memory):', e);
         }
       },
     };
-    const authJson = this.isDesktop
-      ? createAuthJsonWriter({
-          configDirSetting: this.settings.configDir,
-          siteFqdn: this.activeFqdn,
-        })
-      : null;
-    const store = createAuthStore(secrets, authJson);
-    const post: HttpPost = async (url, init) => {
-      const res = await requestUrl({
-        url,
-        method: 'POST',
-        headers: init.headers,
-        body: init.body,
-        throw: false,
-      });
-      return { status: res.status, json: safeJson(res.text) };
-    };
-    const getJson: GetJson = async (url) => {
-      const res = await requestUrl({ url, method: 'GET', throw: false });
-      return { status: res.status, json: safeJson(res.text) };
-    };
-    this.auth = createAuthFlow({
-      store,
-      post,
-      getJson,
-      authOrigin: () => this.origin('auth'),
-      notify: (m) => new Notice(m),
-      openExternal: (url) => {
-        console.debug('[Agentage Sync] opening authorize URL in browser');
-        window.open(url, '_blank');
-      },
-      now: () => Date.now(),
-      onChange: () => this.onAuthChanged(),
-      // Fires on any completed sign-in (loopback OR obsidian://): auto-sync + show the popup.
-      onSignedIn: () => this.autoSyncOnReady(true),
-      // RFC 8252: desktop signs in via a 127.0.0.1 listener (snap/flatpak Obsidian drop
-      // obsidian:// callbacks); without the factory (mobile) auth-flow uses the deep link.
-      loopback: this.isDesktop ? () => startLoopbackServer() : undefined,
-    });
-    this.legacyResolver = new HostResolver(this.origin('sync'), this.getJson, () => Date.now());
+    if (dropOldSession(secrets)) new Notice(OLD_SESSION_NOTICE);
     this.buildTokenAuth(secrets);
   }
 
@@ -248,7 +178,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   };
 
   private buildTokenAuth(secrets: SecretStore): void {
-    // Read the keyring once: layoutKind() asks for the token on every call.
+    // Read the keyring once: isSignedIn() asks for the token on every call.
     for (const id of [MEMORY_TOKEN_SECRET, MEMORY_TOKEN_SITE_SECRET])
       if (secrets.get(id) === null) this.secretCache.set(id, '');
     const site = this.activeFqdn;
@@ -268,24 +198,13 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     this.platformResolver = new HostResolver(origin, get, now, PLATFORM_SYNC_PATH, accept);
   }
 
-  // The held credential binds the hosts: a memory token uses only the platform host, an OAuth
-  // session only the old hosts. Signed out, the sign-in probe decides (askToken).
-  private layoutKind(): LayoutKind {
-    return this.askToken || this.tokenAuth.isSignedIn() ? 'platform' : 'legacy';
-  }
   private layout(): Layout {
-    return layoutOf(this.layoutKind(), this.activeFqdn);
-  }
-  private session(): Pick<AuthFlow, 'isSignedIn' | 'getValidToken' | 'disconnect'> {
-    return this.layoutKind() === 'platform' ? this.tokenAuth : this.auth;
-  }
-  private resolver(): HostResolver {
-    return this.layoutKind() === 'platform' ? this.platformResolver : this.legacyResolver;
+    return layoutOf('platform', this.activeFqdn);
   }
 
   // A refused memory token is cleared once and the token field shows again: no retry loop.
   private async onRefused(e: unknown, quiet = false): Promise<boolean> {
-    if (this.layoutKind() !== 'platform' || !isRefusal(e)) return false;
+    if (!isRefusal(e)) return false;
     this.askToken = true;
     await this.tokenAuth.refused(quiet);
     return true;
@@ -295,25 +214,6 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     this.syncState = s;
     this.syncMsg = msg;
     this.refreshStatus();
-  }
-
-  /** Seed the token cache from ~/.agentage/auth.json (desktop) so sign-in survives a
-   * reload even without a keyring, and is shared with the CLI. No-op on mobile. */
-  private async hydrateAuth(): Promise<void> {
-    if (!this.isDesktop) return;
-    const state = await readAuthJsonState(this.settings.configDir);
-    if (!state?.tokens?.accessToken || !state.tokens.refreshToken) return;
-    // Never replay a token minted for a different host (e.g. a dev auth.json against prod).
-    if (state.siteFqdn && state.siteFqdn !== this.activeFqdn) {
-      console.debug('[Agentage Sync] auth.json is for a different host; skipping hydration');
-      return;
-    }
-    if (state.clientId) this.secretCache.set(CLIENT_ID_SECRET, state.clientId);
-    this.secretCache.set(ACCESS_TOKEN_SECRET, state.tokens.accessToken);
-    this.secretCache.set(REFRESH_TOKEN_SECRET, state.tokens.refreshToken);
-    if (state.tokens.expiresAt != null)
-      this.secretCache.set(EXPIRES_AT_SECRET, String(state.tokens.expiresAt));
-    console.debug('[Agentage Sync] auth hydrated from auth.json');
   }
 
   private onAuthChanged(): void {
@@ -442,10 +342,10 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
 
   // --- memory selection (SettingsHost) ---
   /** Existing server memories + their info (files/folders/updated) via GET
-   * api.<fqdn>/api/memories. Returns a result so the chooser can show a real error
+   * platform.<fqdn>/api/memory/memories. Returns a result so the chooser can show a real error
    * (with Retry) vs an empty account. */
   async listVaults(): Promise<VaultListResult> {
-    const token = await this.session().getValidToken();
+    const token = await this.tokenAuth.getValidToken();
     if (!token) return { ok: false, error: 'Sign in to Agentage first.' };
     try {
       const r = await requestUrl({
@@ -454,7 +354,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
         headers: { Authorization: `Bearer ${token}` },
         throw: false,
       });
-      if (this.usesToken() && isRedirect(r.status))
+      if (isRedirect(r.status))
         return { ok: false, error: `Refused a redirect (HTTP ${r.status}).` };
       if (r.status < 200 || r.status >= 300) {
         await this.onRefused(r.status);
@@ -470,10 +370,10 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     }
   }
 
-  /** Create a new server memory via POST api.<fqdn>/api/memories (the management API;
+  /** Create a new server memory via POST platform.<fqdn>/api/memory/memories (the management API;
    * the sync host stays a pure git transport and git push never creates - R14). */
   async createVault(name: string): Promise<{ ok: boolean; vault?: string; error?: string }> {
-    const token = await this.session().getValidToken();
+    const token = await this.tokenAuth.getValidToken();
     if (!token) return { ok: false, error: 'Sign in to Agentage first.' };
     const vault = normalizeVaultName(name);
     if (!vault) return { ok: false, error: 'Enter a valid name (a-z, 0-9, -, _).' };
@@ -487,12 +387,12 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
         throw: false,
       });
       if (r.status === 200 || r.status === 201) {
-        this.resolver().invalidate(); // so the new memory shows up on the next list
+        this.platformResolver.invalidate(); // so the new memory shows up on the next list
         return { ok: true, vault };
       }
       if (r.status === 404 || r.status === 405 || r.status === 503)
         return { ok: false, error: 'Creating memories is not available on the server yet.' };
-      if (this.usesToken() && isRedirect(r.status))
+      if (isRedirect(r.status))
         return { ok: false, error: `Refused a redirect (HTTP ${r.status}).` };
       await this.onRefused(r.status);
       const body = safeJson(r.text) as { error?: { message?: string } } | null;
@@ -533,34 +433,20 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   }
 
   // --- auth (SettingsHost) ---
+  // No request here: the token field shows, the token check runs on Save.
   openSignIn(): void {
-    void this.beginSignIn();
-  }
-
-  // The one probe of the platform host runs here, on the user's click: never on load.
-  private async beginSignIn(): Promise<void> {
-    if (this.probing) return;
-    this.probing = true;
-    const kind = await discoverLayout(this.activeFqdn, (url) => this.getJson(url)).finally(
-      () => (this.probing = false)
-    );
-    if (kind === 'legacy') return this.auth.startSignIn();
     this.askToken = true;
     this.onAuthChanged();
     this.openSettings();
     new Notice('Paste a memory token from the connect page to sign in.');
   }
-  /** The way back from a wrong platform result: drop the token choice and use OAuth. */
-  signInWithBrowser(): void {
-    this.askToken = false;
-    this.onAuthChanged();
-    void this.auth.startSignIn();
-  }
+
   wantsToken(): boolean {
     return this.askToken && !this.isSignedIn();
   }
+  /** Always true: the memory token is the only sign-in (read by the e2e state probe). */
   usesToken(): boolean {
-    return this.layoutKind() === 'platform';
+    return true;
   }
   connectUrl(): string {
     return this.layout().connectUrl;
@@ -569,10 +455,10 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     return this.tokenAuth.save(raw);
   }
   isSignedIn(): boolean {
-    return this.session().isSignedIn();
+    return this.tokenAuth.isSignedIn();
   }
   async disconnect(): Promise<void> {
-    await this.session().disconnect();
+    await this.tokenAuth.disconnect();
     this.askToken = false;
     // Keep the selected memory across logout/login (persisted in data.json) so the next
     // sign-in resumes the same memory with no re-pick. A deleted/renamed memory is caught
@@ -593,8 +479,10 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   }
 
   private makeController(fs: FsClient, dir: string, gitdir?: string): SyncController {
-    const http = this.usesToken() ? refuseGitRedirects(requestUrlHttpClient) : requestUrlHttpClient;
-    const client = createGitClient({ fs, http }, agentageMergeDriver);
+    const client = createGitClient(
+      { fs, http: refuseGitRedirects(requestUrlHttpClient) },
+      agentageMergeDriver
+    );
     return createSyncController({
       client,
       fs,
@@ -607,7 +495,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   }
 
   async syncNow(): Promise<{ ok: boolean; message: string }> {
-    const token = await this.session().getValidToken();
+    const token = await this.tokenAuth.getValidToken();
     if (!token) return { ok: false, message: 'Sign in to Agentage first.' };
     let remote = this.settings.origin.remote.trim();
     const managed = !remote || remote === 'agentage';
@@ -622,7 +510,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     if (managed) {
       let res: SyncResolution;
       try {
-        res = await this.resolver().resolve(token);
+        res = await this.platformResolver.resolve(token);
       } catch (e) {
         if (await this.onRefused(e, true)) return { ok: false, message: MSG.revoked };
         this.setStatusBar('error', (e as Error).message);
@@ -658,14 +546,14 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
 
   // Non-mutating preview of the next sync for the popup: both directions via the controller.
   private async previewSync(): Promise<SyncPreview> {
-    const token = await this.session().getValidToken();
+    const token = await this.tokenAuth.getValidToken();
     if (!token) return { outgoing: 0, firstSync: true };
     let remote = this.settings.origin.remote.trim();
     const managed = !remote || remote === 'agentage';
     const chosen = normalizeVaultName(this.settings.vault);
     if (managed && !chosen) return { outgoing: 0, firstSync: true };
     if (managed) {
-      const res = await this.resolver().resolve(token);
+      const res = await this.platformResolver.resolve(token);
       remote = buildRepoUrl(res.gitEndpoint, chosen);
     }
     return this.buildController().preview({ url: remote, token });

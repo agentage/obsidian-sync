@@ -4,19 +4,19 @@ vi.mock('obsidian', () => obsidianMockFactory());
 
 import { bootReady, signIn, type Handles } from './_helpers';
 
-// The management API (GET/POST /api/memories) behind the memory chooser. Lower risk than the
-// sync path, but the entries->files mapping and the graceful "not available yet" degrade both
-// surface directly in the chooser UI.
+// The management API (GET/POST /api/memory/memories) behind the memory chooser. Lower risk than
+// the sync path, but the list mapping and the graceful "not available yet" degrade both surface
+// directly in the chooser UI.
 
 describe('memory management', () => {
   let h: Handles;
   afterEach(async () => h.teardown());
 
-  it('14a. listVaults maps server memories to VaultInfo (entries -> files, empty flag)', async () => {
+  it('14a. listVaults maps server memories to VaultInfo (empty flag)', async () => {
     h = await bootReady({
       memories: [
-        { name: 'work', entries: 12, folderCount: 3, updated: '2026-07-08' },
-        { name: 'blank', entries: 0, folderCount: 0, updated: null },
+        { name: 'work', files: 12, folders: 3, updated: '2026-07-08' },
+        { name: 'blank', files: 0, folders: 0, updated: null },
       ],
     });
     await signIn(h);
@@ -31,7 +31,7 @@ describe('memory management', () => {
       updated: '2026-07-08',
       empty: false,
     });
-    expect(byName.blank).toMatchObject({ files: 0, folders: 0, empty: true }); // 0 entries -> empty
+    expect(byName.blank).toMatchObject({ files: 0, folders: 0, empty: true });
   });
 
   it('14b. createVault degrades to "not available yet" on 404 / 405 / 503', async () => {
@@ -39,7 +39,7 @@ describe('memory management', () => {
     await signIn(h);
 
     for (const status of [404, 405, 503]) {
-      h.auth.failNextManagement(status);
+      h.platform.failNext = status;
       const r = await h.plugin.createVault('newmem');
       expect(r.ok).toBe(false);
       expect(r.error).toMatch(/not available on the server yet/i);

@@ -47,9 +47,9 @@ From the [latest release](https://github.com/agentage/obsidian-sync/releases/lat
 - **Account required:** you need an agentage account to sign in and sync.
 - **Storage:** each account includes up to 100 MB.
 - **No calls until you act:** a fresh or signed-out install makes **no network requests at all** - the plugin only contacts the network once you Connect or Sync.
-- **Network use:** when active, the plugin contacts **`platform.agentage.io`**. When you click Sign in, it asks that host once, with no credential, whether it serves your memory; it then signs in with a memory token you paste and syncs your vault over Git only with `platform.agentage.io`. If that check fails, the plugin falls back to the older browser sign-in at `auth.agentage.io` (OAuth 2.1 / PKCE) Git sync at `sync.agentage.io`, the memory list at `api.agentage.io` and the dashboard at `dashboard.agentage.io`. "Open dashboard" opens `platform.agentage.io/memory` in your browser. AI access to the same memory happens server-side over MCP at `memory.agentage.io`.
+- **Network use:** when active, the plugin contacts only **`platform.agentage.io`**: it checks the memory token you paste, lists your memories and syncs your vault over Git. "Open dashboard" opens `platform.agentage.io/memory` in your browser. AI access to the same memory happens server-side over MCP at `memory.agentage.io`.
 - **Privacy policy:** <https://agentage.io/privacy>. **Terms of Service:** <https://agentage.io/terms>.
-- **No client-side telemetry.** Your notes live in your own per-tenant git repo (EU-hosted) and as plain Markdown on your machine; the OAuth token or memory token is kept in Obsidian's encrypted secret storage, never in `vaults.json` or `data.json`.
+- **No client-side telemetry.** Your notes live in your own per-tenant git repo (EU-hosted) and as plain Markdown on your machine; the memory token is kept in Obsidian's encrypted secret storage, never in `vaults.json` or `data.json`.
 
 ## Third-party
 

@@ -8,7 +8,7 @@ export const MEMORY = 'work';
 /** Boot + advertise one memory named MEMORY. */
 export async function bootReady(opts: BootOptions = {}): Promise<Handles> {
   return bootPlugin({
-    memories: [{ name: MEMORY, entries: 0, folderCount: 0, updated: null }],
+    memories: [{ name: MEMORY, files: 0, folders: 0, updated: null }],
     ...opts,
   });
 }

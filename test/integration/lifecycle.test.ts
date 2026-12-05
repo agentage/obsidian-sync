@@ -3,29 +3,34 @@ import { obsidianMockFactory } from '../fakes/obsidian';
 vi.mock('obsidian', () => obsidianMockFactory());
 
 import { bootReady, signIn, syncStateOf, MEMORY, type Handles } from './_helpers';
+import { OLD_SESSION_SECRETS } from '../../src/auth/old-session';
 
-// The connect flow: discovery -> DCR -> authorize -> token exchange, dot goes green.
+// Sign in with a memory token, and the one state a session from before the cut ends in.
 
 describe('account lifecycle', () => {
   let h: Handles;
   afterEach(async () => h.teardown());
 
-  it('connect flow: discovery -> DCR -> authorize -> token exchange, dot goes green', async () => {
+  it('signs in with a memory token on the platform host only, dot goes green', async () => {
     h = await bootReady();
     expect(h.plugin.isSignedIn()).toBe(false); // gray dot at boot
+    expect(h.router.calls).toEqual([]); // no request on load
 
-    await signIn(h); // discovery + register + authorize + code->token, all through the router
+    await signIn(h);
     expect(h.plugin.isSignedIn()).toBe(true);
+    const hosts = new Set(h.router.calls.map((c) => new URL(c.url).host));
+    expect([...hosts]).toEqual(['platform.test.local']);
 
-    // The connect flow touched each OAuth step exactly as the AS contract expects.
-    const hit = (frag: string): boolean => h.router.calls.some((c) => c.url.includes(frag));
-    expect(hit('/.well-known/oauth-authorization-server')).toBe(true); // discovery
-    expect(hit('/register')).toBe(true); // DCR
-    expect(hit('/token')).toBe(true); // code exchange
-
-    // With a memory selected the dot is ready (green): signed in, no error, memory chosen.
     await h.plugin.selectVault(MEMORY);
     expect(syncStateOf(h)).not.toBe('error');
     expect(h.plugin.currentVault()).toBe(MEMORY);
+  });
+
+  it('drops an old browser session on load: signed out, no request', async () => {
+    const seedSecrets = Object.fromEntries(OLD_SESSION_SECRETS.map((id) => [id, 'old']));
+    h = await bootReady({ seedSecrets });
+    expect(h.plugin.isSignedIn()).toBe(false);
+    for (const id of OLD_SESSION_SECRETS) expect(h.secrets.peek(id)).toBe('');
+    expect(h.router.calls).toEqual([]);
   });
 });
