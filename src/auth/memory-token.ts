@@ -1,6 +1,6 @@
 // Token sign-in for the platform layout: the user pastes a memory token from the connect page.
-// It lives in secret storage with the site it was saved for, never in data.json or auth.json.
-import type { SecretStore } from './token-store';
+// It lives in secret storage with the site it was saved for, never in data.json.
+import type { SecretStore } from './secret-store';
 
 export const MEMORY_TOKEN_SECRET = 'agentage-memory-token';
 export const MEMORY_TOKEN_SITE_SECRET = 'agentage-memory-token-site';

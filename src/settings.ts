@@ -50,7 +50,7 @@ export interface VaultInfo {
 // from a server/network failure ({ok:false}), instead of both rendering as "No memories yet".
 export type VaultListResult = { ok: true; vaults: VaultInfo[] } | { ok: false; error: string };
 // The managed remote alias. memory-core resolves "agentage" to the cloud git URL
-// using the OAuth token in ~/.agentage/auth.json (never stored in vaults.json).
+// using the memory token (never stored in vaults.json).
 export const AGENTAGE_REMOTE = 'agentage';
 
 export const DEFAULT_SETTINGS: AgentageMemorySettings = {
