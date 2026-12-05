@@ -36,6 +36,7 @@ describe('settings helpers', () => {
       s({ vaultName: 'p', syncEnabled: false, mcp: ['local'] }),
       '/root'
     );
+    expect(off.$schema).toBeUndefined();
     expect(off.vaults.p.origin).toBeUndefined();
     expect(off.vaults.p.path).toBe('/root');
     const on = buildVaultsConfig(

@@ -27,7 +27,7 @@ describe('layoutOf', () => {
       syncPath: '/.well-known/agentage-sync',
       memoriesUrl: 'https://api.agentage.io/api/memories',
       dashboardBase: 'https://dashboard.agentage.io/memories',
-      connectUrl: 'https://agentage.io/connect',
+      connectUrl: 'https://platform.agentage.io/memory/connect',
     });
   });
 

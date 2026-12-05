@@ -30,6 +30,7 @@ describe('applyVaultsConfig (R2 managed write, R3 preserve hand-edits + other va
     expect(res.ok).toBe(true);
     const c = read();
     expect(c.version).toBe(1);
+    expect(c.$schema).toBeUndefined();
     expect(c.default).toBe('personal');
     expect(c.vaults.personal).toMatchObject({
       path: '/vault',
@@ -42,6 +43,7 @@ describe('applyVaultsConfig (R2 managed write, R3 preserve hand-edits + other va
     fs.writeFileSync(
       path.join(dir, 'vaults.json'),
       JSON.stringify({
+        $schema: 'https://example.test/vaults.json',
         version: 1,
         default: 'work',
         vaults: {
@@ -65,6 +67,7 @@ describe('applyVaultsConfig (R2 managed write, R3 preserve hand-edits + other va
       mcp: ['local', 'remote'],
     });
     const c = read();
+    expect(c.$schema).toBe('https://example.test/vaults.json'); // a user value survives
     expect(c.vaults.work).toEqual({ path: '/work', mcp: ['local'] }); // other vault untouched
     expect(c.default).toBe('work'); // not made default
     const p = c.vaults.personal;

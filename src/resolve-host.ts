@@ -64,7 +64,7 @@ export class HostResolver {
   private cached?: { value: SyncResolution; expiresAt: number };
 
   constructor(
-    private readonly bootstrapHost: string, // e.g. https://sync.agentage.io
+    private readonly bootstrapHost: string, // e.g. https://platform.agentage.io
     private readonly fetchJson: FetchJson,
     private readonly now: Clock,
     private readonly path = WELL_KNOWN,

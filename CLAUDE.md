@@ -8,7 +8,7 @@ Guidance for Claude Code when working in this repository.
 
 - **Plugin id:** `agentage-memory` (locked — the install/auto-update key) · **Display name:** `Agentage Sync`
 - **Repo:** `agentage/obsidian-sync` · **Default branch:** `master`
-- The plugin is a **git client** (vendored `isomorphic-git` over Obsidian `requestUrl`) talking to the agentage git server at `sync.agentage.io`; the store is one bare git repo per vault, server-authoritative. Plaintext markdown end to end (no client E2E) so the cloud can `git grep` it.
+- The plugin is a **git client** (vendored `isomorphic-git` over Obsidian `requestUrl`) talking to the agentage git server at `platform.agentage.io` (`/api/memory/sync` resolves the git endpoint; the old `sync.<site>` layout is only a fallback); the store is one bare git repo per vault, server-authoritative. Plaintext markdown end to end (no client E2E) so the cloud can `git grep` it.
 
 ## Architecture (`src/`)
 
