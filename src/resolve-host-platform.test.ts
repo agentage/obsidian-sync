@@ -26,9 +26,10 @@ describe('resolver on the platform layout', () => {
     expect(fetchJson).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the old path and accepts any endpoint when no check is given', async () => {
+  it('accepts any endpoint when no check is given', async () => {
     const fetchJson = vi.fn(async () => ({ status: 200, json: { git_endpoint: 'https://a/b' } }));
-    await new HostResolver('https://sync.x', fetchJson, () => 0).resolve('t');
-    expect(fetchJson).toHaveBeenCalledWith('https://sync.x/.well-known/agentage-sync', 't');
+    const r = new HostResolver('https://platform.x', fetchJson, () => 0, PLATFORM_SYNC_PATH);
+    await expect(r.resolve('t')).resolves.toMatchObject({ gitEndpoint: 'https://a/b' });
+    expect(fetchJson).toHaveBeenCalledWith('https://platform.x/api/memory/sync', 't');
   });
 });

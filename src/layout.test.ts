@@ -1,39 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import {
-  discoverLayout,
-  isAllowedGitEndpoint,
-  isRedirect,
-  isSiteHost,
-  layoutOf,
-  refuseRedirects,
-} from './layout';
-
-const PROBE = 'https://platform.next.example.io/api/memory/sync';
-// Exactly what platform.next.agentage.io/api/memory/sync answers to a GET with no token.
-const envelope401 = {
-  status: 401,
-  json: { success: false, error: { code: 'UNAUTHORIZED', message: 'Missing token', agcid: 'x' } },
-};
-
-beforeEach(() => vi.stubGlobal('window', { setTimeout, clearTimeout }));
-afterEach(() => vi.unstubAllGlobals());
+import { isAllowedGitEndpoint, isRedirect, isSiteHost, layoutOf, refuseRedirects } from './layout';
 
 describe('layoutOf', () => {
-  it('keeps the old hosts for the legacy layout', () => {
-    expect(layoutOf('legacy', 'agentage.io')).toEqual({
-      kind: 'legacy',
-      syncBase: 'https://sync.agentage.io',
-      syncPath: '/.well-known/agentage-sync',
-      memoriesUrl: 'https://api.agentage.io/api/memories',
-      dashboardBase: 'https://dashboard.agentage.io/memories',
-      connectUrl: 'https://platform.agentage.io/memory/connect',
-    });
-  });
-
   it('puts every path on the platform host for the platform layout', () => {
-    expect(layoutOf('platform', 'next.example.io')).toEqual({
-      kind: 'platform',
+    expect(layoutOf('next.example.io')).toEqual({
       syncBase: 'https://platform.next.example.io',
       syncPath: '/api/memory/sync',
       memoriesUrl: 'https://platform.next.example.io/api/memory/memories',
@@ -84,52 +55,6 @@ describe('isAllowedGitEndpoint', () => {
 
   it('refuses everything when the site itself is not a host name', () => {
     expect(isAllowedGitEndpoint('https://evil.com/u1', 'x.io@evil.com')).toBe(false);
-  });
-});
-
-describe('discoverLayout', () => {
-  it('finds the platform layout on the 401 envelope, probing once with no credential', async () => {
-    const get = vi.fn(async () => envelope401);
-    await expect(discoverLayout('next.example.io', get)).resolves.toBe('platform');
-    expect(get).toHaveBeenCalledTimes(1);
-    expect(get).toHaveBeenCalledWith(PROBE);
-  });
-
-  it('finds the platform layout on a 200 resolution', async () => {
-    const get = async () => ({ status: 200, json: { git_endpoint: 'https://x/u' } });
-    await expect(discoverLayout('next.example.io', get)).resolves.toBe('platform');
-  });
-
-  it.each([
-    ['a DNS failure', () => Promise.reject(new Error('getaddrinfo ENOTFOUND'))],
-    ['a 404', async () => ({ status: 404, json: null })],
-    ['a 502', async () => ({ status: 502, json: { success: false } })],
-    ['a 200 HTML page', async () => ({ status: 200, json: null })],
-    ['a 200 without git_endpoint', async () => ({ status: 200, json: { ok: true } })],
-    ['a 401 that is not JSON', async () => ({ status: 401, json: null })],
-    ['a generic 401 envelope', async () => ({ status: 401, json: { success: false } })],
-    [
-      'a 401 with another code',
-      async () => ({ status: 401, json: { success: false, error: { code: 'X', message: 'm' } } }),
-    ],
-    [
-      'a 401 with no message',
-      async () => ({ status: 401, json: { success: false, error: { code: 'UNAUTHORIZED' } } }),
-    ],
-    ['a 302', async () => ({ status: 302, json: null })],
-  ])('keeps the old hosts on %s', async (_name, get) => {
-    await expect(discoverLayout('agentage.io', get)).resolves.toBe('legacy');
-  });
-
-  it('keeps the old hosts when the probe hangs past the timeout', async () => {
-    const get = () => new Promise<never>(() => undefined);
-    await expect(discoverLayout('agentage.io', get, 20)).resolves.toBe('legacy');
-  });
-
-  it('never probes a site value that is not a host name', async () => {
-    const get = vi.fn(async () => envelope401);
-    await expect(discoverLayout('evil.com/x', get)).resolves.toBe('legacy');
-    expect(get).not.toHaveBeenCalled();
   });
 });
 

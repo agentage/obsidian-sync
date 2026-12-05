@@ -15,11 +15,15 @@ const required = [
 ];
 // Hosts the shipped build never contacts must not be advertised (README⇄build
 // parity): the old wrong host, the internal dev host (scrubbed pre-public),
-// and the dead connect and schema URLs.
+// the dead connect and schema URLs, and the old hosts.
 const forbidden = [
   'mcp.agentage.io',
   'dev.agentage.io',
   'agentage.io/connect',
+  'sync.agentage.io',
+  'api.agentage.io',
+  'dashboard.agentage.io',
+  'auth.agentage.io',
   'memory.agentage.io/schema',
 ];
 

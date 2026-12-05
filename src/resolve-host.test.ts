@@ -35,7 +35,7 @@ describe('resolve-host (R7 resolve + 1h cache)', () => {
       status: 200,
       json: { git_endpoint: 'https://sync-eu.x/u', ttl: 3600 },
     }));
-    const r = new HostResolver('https://sync.x', fetchJson, () => now);
+    const r = new HostResolver('https://platform.x', fetchJson, () => now, '/api/memory/sync');
 
     await r.resolve('tok');
     await r.resolve('tok');
@@ -49,7 +49,7 @@ describe('resolve-host (R7 resolve + 1h cache)', () => {
   it('throws on 401 and re-fetches after invalidate()', async () => {
     let status = 401;
     const fetchJson = vi.fn(async () => ({ status, json: { git_endpoint: 'https://e/u' } }));
-    const r = new HostResolver('https://sync.x', fetchJson, () => 0);
+    const r = new HostResolver('https://platform.x', fetchJson, () => 0, '/api/memory/sync');
     await expect(r.resolve('bad')).rejects.toThrow('unauthorized');
     status = 200;
     r.invalidate();

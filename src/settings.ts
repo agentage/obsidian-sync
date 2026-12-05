@@ -37,8 +37,6 @@ export interface AgentageMemorySettings {
   siteFqdn: string;
 }
 
-export const CONNECT_URL = 'https://platform.agentage.io/memory/connect';
-
 /** Per-memory metadata, mapped from the backend `Memory` (GET /api/memories). */
 export interface VaultInfo {
   name: string;

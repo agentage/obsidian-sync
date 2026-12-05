@@ -49,5 +49,6 @@ describe('memory management', () => {
     const ok = await h.plugin.createVault('newmem');
     expect(ok.ok).toBe(true);
     expect(ok.vault).toBe('newmem');
+    expect(h.platform.memories.map((m) => m.name)).toContain('newmem');
   });
 });

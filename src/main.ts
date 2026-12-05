@@ -199,7 +199,7 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
   }
 
   private layout(): Layout {
-    return layoutOf('platform', this.activeFqdn);
+    return layoutOf(this.activeFqdn);
   }
 
   // A refused memory token is cleared once and the token field shows again: no retry loop.

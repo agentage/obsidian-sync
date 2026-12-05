@@ -11,7 +11,7 @@ import nodeHttp from 'isomorphic-git/http/node';
 import { createGitClient } from './git/git-client';
 import { mergeNote } from './git/merge-note';
 import { createSyncController } from './sync-controller';
-import { discoverLayout, PLATFORM_SYNC_PATH } from './layout';
+import { PLATFORM_SYNC_PATH } from './layout';
 import {
   isRefusal,
   createTokenAuth,
@@ -84,12 +84,6 @@ const getJson = async (url: string, token?: string) => {
 };
 
 describe('stored token from before the cut', () => {
-  it('the platform probe answers with the envelope, so the layout is platform', async () => {
-    const kind = await discoverLayout(SITE, async () => ({ status: 401, json: ENVELOPE_401 }));
-    expect(kind).toBe('platform');
-    expect(PLATFORM_SYNC_PATH).toBe('/api/memory/sync');
-  });
-
   it('one refusal clears the token, shows one sign-in state, and makes no more requests', async () => {
     const secrets = memorySecrets({
       [MEMORY_TOKEN_SECRET]: OLD_TOKEN,
