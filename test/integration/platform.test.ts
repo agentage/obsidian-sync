@@ -49,7 +49,7 @@ describe('old hosts (no platform host on the site)', () => {
     expect(h.plugin.isSignedIn()).toBe(true);
     expect(tp(h).wantsToken()).toBe(false);
     expect(tp(h).usesToken()).toBe(false);
-    expect(tp(h).connectUrl()).toBe('https://agentage.io/connect');
+    expect(tp(h).connectUrl()).toBe('https://platform.agentage.io/memory/connect');
 
     h.router.reset();
     const list = await h.plugin.listVaults();

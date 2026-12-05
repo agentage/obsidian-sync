@@ -1,10 +1,5 @@
 import { type App, PluginSettingTab, Setting, debounce } from 'obsidian';
-import {
-  CONNECT_URL,
-  PROD_SITE_FQDN,
-  validateSettings,
-  type AgentageMemorySettings,
-} from './settings';
+import { PROD_SITE_FQDN, validateSettings, type AgentageMemorySettings } from './settings';
 import type { ApplyResult } from './vaults-config';
 
 // What the settings page needs from the plugin (avoids a circular import on main).
@@ -142,7 +137,7 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
     if (this.host.isSignedIn()) {
       const docs = containerEl.createEl('p', { cls: 'ams-hint' });
       docs.appendText('Connect Claude, ChatGPT, Cursor and more - see ');
-      docs.createEl('a', { text: 'how to connect', href: CONNECT_URL });
+      docs.createEl('a', { text: 'how to connect', href: this.host.connectUrl() });
       docs.appendText('.');
     }
 

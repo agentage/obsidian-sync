@@ -1,9 +1,4 @@
-import {
-  VAULTS_SCHEMA_URL,
-  type McpScope,
-  type VaultEntryPreview,
-  type VaultsConfigPreview,
-} from './settings';
+import { type McpScope, type VaultEntryPreview, type VaultsConfigPreview } from './settings';
 
 // Reads/writes the real memory-core config at ~/.agentage/vaults.json (desktop only).
 // The plugin owns only the keys the UI controls (path, origin presence + remote, mcp,
@@ -54,13 +49,13 @@ export const applyVaultsConfig = async (args: ApplyArgs): Promise<ApplyResult> =
   try {
     await fs.mkdir(path.dirname(file), { recursive: true });
 
-    let config: VaultsConfigPreview = { $schema: VAULTS_SCHEMA_URL, version: 1, vaults: {} };
+    let config: VaultsConfigPreview = { version: 1, vaults: {} };
     try {
       const parsed: unknown = JSON.parse(await fs.readFile(file, 'utf8'));
       if (parsed && typeof parsed === 'object') {
         const p = parsed as Partial<VaultsConfigPreview>;
         config = {
-          $schema: p.$schema ?? VAULTS_SCHEMA_URL,
+          ...(typeof p.$schema === 'string' ? { $schema: p.$schema } : {}),
           version: 1,
           default: p.default,
           vaults: p.vaults && typeof p.vaults === 'object' ? p.vaults : {},

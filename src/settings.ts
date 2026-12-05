@@ -5,7 +5,7 @@
 export type McpScope = 'local' | 'remote';
 
 export interface OriginSettings {
-  /** Remote git URL, e.g. https://sync.agentage.io/<user>/<vault>.git */
+  /** Remote git URL, e.g. https://platform.agentage.io/<user>/<vault>.git */
   remote: string;
   /** Auto-sync interval in minutes (0 = manual only). */
   interval: number;
@@ -37,7 +37,7 @@ export interface AgentageMemorySettings {
   siteFqdn: string;
 }
 
-export const CONNECT_URL = 'https://agentage.io/connect';
+export const CONNECT_URL = 'https://platform.agentage.io/memory/connect';
 
 /** Per-memory metadata, mapped from the backend `Memory` (GET /api/memories). */
 export interface VaultInfo {
@@ -51,7 +51,6 @@ export interface VaultInfo {
 // Result of listing memories: lets the chooser tell a genuinely empty account ({ok,vaults:[]})
 // from a server/network failure ({ok:false}), instead of both rendering as "No memories yet".
 export type VaultListResult = { ok: true; vaults: VaultInfo[] } | { ok: false; error: string };
-export const VAULTS_SCHEMA_URL = 'https://memory.agentage.io/schema/vaults.json';
 // The managed remote alias. memory-core resolves "agentage" to the cloud git URL
 // using the OAuth token in ~/.agentage/auth.json (never stored in vaults.json).
 export const AGENTAGE_REMOTE = 'agentage';
@@ -116,7 +115,7 @@ export interface VaultEntryPreview {
 }
 
 export interface VaultsConfigPreview {
-  $schema: string;
+  $schema?: string;
   version: 1;
   default?: string;
   vaults: Record<string, VaultEntryPreview>;
@@ -145,7 +144,6 @@ export const buildVaultsConfig = (
 ): VaultsConfigPreview => {
   const name = normalizeVaultName(s.vaultName) || 'personal';
   return {
-    $schema: VAULTS_SCHEMA_URL,
     version: 1,
     ...(s.makeDefault ? { default: name } : {}),
     vaults: { [name]: buildVaultEntry(s, vaultRootPath) },

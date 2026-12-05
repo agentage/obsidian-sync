@@ -19,7 +19,7 @@ This repository is the Obsidian client. Relevant areas:
   a URL).
 
 Server-side issues with the Agentage Memory service (`auth.agentage.io`,
-`sync.agentage.io`, `memory.agentage.io`) can be reported to the same address.
+`platform.agentage.io`, `memory.agentage.io`) can be reported to the same address.
 
 ## Supported versions
 
