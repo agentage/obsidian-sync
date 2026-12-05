@@ -1,5 +1,5 @@
 // Host resolution (R7): the plugin knows one bootstrap host and resolves its
-// per-user/per-region git endpoint from GET /.well-known/agentage-sync, caching it
+// per-user/per-region git endpoint from GET <host><path>, caching it
 // for the response ttl (default 1h). fetch + clock are INJECTED so it unit-tests in
 // Node without Obsidian or a live server.
 
@@ -12,8 +12,6 @@ export interface SyncResolution {
 
 export type FetchJson = (url: string, token: string) => Promise<{ status: number; json: unknown }>;
 export type Clock = () => number;
-
-const WELL_KNOWN = '/.well-known/agentage-sync';
 
 export function parseResolution(raw: unknown): SyncResolution {
   if (!raw || typeof raw !== 'object') throw new Error('resolution: not an object');
@@ -67,7 +65,7 @@ export class HostResolver {
     private readonly bootstrapHost: string, // e.g. https://platform.agentage.io
     private readonly fetchJson: FetchJson,
     private readonly now: Clock,
-    private readonly path = WELL_KNOWN,
+    private readonly path: string,
     // The platform layout refuses a git endpoint outside its site: the token goes there.
     private readonly accept: (gitEndpoint: string) => boolean = () => true
   ) {}

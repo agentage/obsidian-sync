@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FakeVault } from './fake-vault';
 import { fakeSecrets, type FakeSecrets } from './fake-secrets';
-import { FakeAuthServer } from './fake-auth-server';
 import { Router } from './router';
 import { FakePlatform, GOOD_TOKEN, type FakeMemory } from './fake-platform';
 import { requestUrlMock, makeFakeApp } from './obsidian';
@@ -50,13 +49,12 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
   const vault = new FakeVault(opts.files ?? {});
   const secrets = fakeSecrets();
   for (const [id, v] of Object.entries(opts.seedSecrets ?? {})) secrets.setSecret(id, v);
-  const auth = new FakeAuthServer({ memories: [] });
   const platform = new FakePlatform(fqdn, opts.memories);
-  const router = new Router({ fqdn, auth, platform });
+  const router = new Router({ fqdn, platform });
 
   requestUrlMock.mockImplementation(router.requestUrl);
 
-  // A throwaway config dir so auth.json + vaults.json writes never touch ~/.agentage.
+  // A throwaway config dir so vaults.json writes never touch ~/.agentage.
   const configDir = await fs.mkdtemp(join(tmpdir(), 'ams-e2e-'));
   const prevConfigDir = process.env.AGENTAGE_CONFIG_DIR;
   const prevSiteFqdn = process.env.AGENTAGE_SITE_FQDN;
