@@ -16,7 +16,7 @@ Guidance for Claude Code when working in this repository.
 - **Auth** (`auth/`) — `memory-token.ts` (pasted memory token in secret storage, bound to its site), `old-session.ts` (blanks a browser sign-in kept from before the cut, on load, with no request). The old browser sign-in files (`pkce`, `oauth`, `discovery`, `auth-flow`, `auth-json`, `loopback-server`, `token-store` beyond `SecretStore`) are no longer wired and go in a follow-up PR.
 - **Git** (`git/`) — `git-client.ts` (DI clone/fetch/pull/push/merge; full single-branch, token-in-header, **never force**), `merge-note.ts` (split-YAML field-LWW + diff3 body), `backup-ref.ts`, `http-requesturl.ts` (requestUrl `HttpClient`), `vault-fs.ts` (`vault.adapter` fs-shim — **wired as the git fs on every platform**; no `node:fs` on the sync path), `stream-utils.ts`, `git-test-server.ts` (test-only `git-http-backend`).
 - **Layout** — `layout.ts` (every URL on the one `platform.<site>` host; the git endpoint host must be the site or a subdomain), `memory-list.ts` (memory list body). The Sign in click shows the token field and makes no request.
-- **Sync** — `resolve-host.ts` (`/.well-known/agentage-sync` + 1h cache), `sync-controller.ts` (single-flight lifecycle: ensure repo → commit-before-pull → merge → conflict note → push).
+- **Sync** — `resolve-host.ts` (`/api/memory/sync` on the platform host + 1h cache), `sync-controller.ts` (single-flight lifecycle: ensure repo → commit-before-pull → merge → conflict note → push).
 - **Entry** — `main.ts` (wires Obsidian adapters: secretStorage, requestUrl, `VaultFs` for git, node fs only for the desktop `~/.agentage` config, the ribbon/status-bar/command). Obsidian-coupled files are coverage-excluded; the rest is unit/integration-tested.
 
 ## Key invariants
