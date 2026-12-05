@@ -14,7 +14,7 @@ const context = await esbuild.context({
   entryPoints: ['src/main.ts'],
   bundle: true,
   // Externalize node builtins in BOTH the bare and `node:` form. The desktop-only
-  // paths (auth.json/vaults.json under ~/.agentage) load these lazily; mobile never
+  // paths (vaults.json under ~/.agentage) load these lazily; mobile never
   // reaches them. Without the `node:`-prefixed entries esbuild leaves the raw
   // specifier and the Obsidian renderer can't resolve it.
   external: ['obsidian', 'electron', ...builtins, ...builtins.map((m) => `node:${m}`)],
@@ -28,7 +28,7 @@ const context = await esbuild.context({
   format: 'cjs',
   // Lower lazy `import('node:fs/promises')` to a `require()`: the Obsidian (Electron)
   // renderer CORS-blocks dynamic import of a `node:`/bare specifier (app://obsidian.md
-  // origin), but require() works. Keeps desktop auth.json/vaults.json fs access alive.
+  // origin), but require() works. Keeps desktop vaults.json fs access alive.
   supported: { 'dynamic-import': false },
   target: 'es2024',
   logLevel: 'info',

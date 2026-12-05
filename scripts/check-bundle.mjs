@@ -6,7 +6,7 @@
 //     builtin specifier. Node builtins MUST therefore load via `require()` (esbuild
 //     lowers our lazy `import('node:…')` to require via `supported:{'dynamic-import'
 //     :false}`). A regression to the import() form silently breaks desktop
-//     auth.json/vaults.json fs access (it's caught, so the plugin still loads).
+//     vaults.json fs access (it's caught, so the plugin still loads).
 //
 //  2. Mobile safety (isDesktopOnly:false). The bundle may reference node builtins
 //     ONLY for the desktop-only ~/.agentage fs path, lazily + behind `isDesktop`

@@ -7,7 +7,7 @@ import {
   isRefusal,
   type VerifyToken,
 } from './memory-token';
-import type { SecretStore } from './token-store';
+import type { SecretStore } from './secret-store';
 
 const TOKEN = 'mt_0123456789abcdef_secret';
 

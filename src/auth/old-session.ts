@@ -1,6 +1,6 @@
 // A browser sign-in kept from before the cut talks to hosts that are gone: drop it on load,
 // locally only (no revoke call), so the plugin shows one "Sign in" state.
-import type { SecretStore } from './token-store';
+import type { SecretStore } from './secret-store';
 
 export const OLD_SESSION_SECRETS = [
   'agentage-memory-access-token',

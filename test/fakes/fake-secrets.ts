@@ -1,5 +1,5 @@
-// Lifted from src/auth/token-store.test.ts, extended with a throwing mode so a harness test
-// can exercise main.ts's secretStorage-unavailable fallback (in-memory cache + auth.json).
+// In-memory secretStorage fake, with a throwing mode so a harness test
+// can exercise main.ts's secretStorage-unavailable fallback (in-memory cache).
 
 export interface FakeSecretStorage {
   getSecret(id: string): string | null;

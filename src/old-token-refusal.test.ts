@@ -20,7 +20,7 @@ import {
   MSG,
 } from './auth/memory-token';
 import { HostResolver } from './resolve-host';
-import type { SecretStore } from './auth/token-store';
+import type { SecretStore } from './auth/secret-store';
 
 const SITE = 'agentage.io';
 const OLD_TOKEN = 'mem_old_production_token_0123456789';

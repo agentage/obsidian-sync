@@ -16,7 +16,7 @@ import { refuseGitRedirects } from './git/no-redirect';
 import { VaultFs } from './git/vault-fs';
 import { mergeNote } from './git/merge-note';
 import { createSyncController, type SyncController, type SyncStatus } from './sync-controller';
-import type { SecretStore } from './auth/token-store';
+import type { SecretStore } from './auth/secret-store';
 import { dropOldSession, OLD_SESSION_NOTICE } from './auth/old-session';
 import { HostResolver, buildRepoUrl, type SyncResolution } from './resolve-host';
 import {
