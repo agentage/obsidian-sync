@@ -1,4 +1,3 @@
-import { vi } from 'vitest';
 import type { App, PluginManifest, Platform as PlatformType } from 'obsidian';
 import * as obsidian from 'obsidian';
 import { promises as fs } from 'node:fs';
@@ -6,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FakeVault } from './fake-vault';
 import { fakeSecrets, type FakeSecrets } from './fake-secrets';
-import { FakeAuthServer, type FakeMemory } from './fake-auth-server';
+import { FakeAuthServer } from './fake-auth-server';
 import { Router } from './router';
-import { FakePlatform } from './fake-platform';
+import { FakePlatform, GOOD_TOKEN, type FakeMemory } from './fake-platform';
 import { requestUrlMock, makeFakeApp } from './obsidian';
 
 // bootPlugin(): assemble the REAL AgentageMemoryPlugin against the fully-mocked host + fakes and
@@ -20,19 +19,19 @@ export interface BootOptions {
   fqdn?: string;
   files?: Record<string, string>;
   memories?: FakeMemory[];
-  desktop?: boolean; // Platform.isDesktopApp; false -> obsidian:// deep-link sign-in path
-  platform?: boolean; // serve platform.<fqdn> (the new layout)
+  desktop?: boolean; // Platform.isDesktopApp
+  /** Old browser sign-in secrets to seed before load (a session from before the cut). */
+  seedSecrets?: Record<string, string>;
 }
 
 export interface Handles {
   plugin: import('../../src/main').default;
-  auth: FakeAuthServer;
   vault: FakeVault;
   router: Router;
-  platform?: FakePlatform;
+  platform: FakePlatform;
   secrets: FakeSecrets;
   configDir: string;
-  /** URLs passed to window.open (the authorize redirect). */
+  /** URLs passed to window.open (the dashboard). */
   openedUrls: string[];
   teardown: () => Promise<void>;
 }
@@ -50,8 +49,9 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
 
   const vault = new FakeVault(opts.files ?? {});
   const secrets = fakeSecrets();
-  const auth = new FakeAuthServer({ memories: opts.memories ?? [] });
-  const platform = opts.platform ? new FakePlatform(fqdn) : undefined;
+  for (const [id, v] of Object.entries(opts.seedSecrets ?? {})) secrets.setSecret(id, v);
+  const auth = new FakeAuthServer({ memories: [] });
+  const platform = new FakePlatform(fqdn, opts.memories);
   const router = new Router({ fqdn, auth, platform });
 
   requestUrlMock.mockImplementation(router.requestUrl);
@@ -63,8 +63,6 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
   process.env.AGENTAGE_CONFIG_DIR = configDir;
   process.env.AGENTAGE_SITE_FQDN = fqdn;
 
-  // Desktop drives loopback (a real node:http listener); the deep-link path is simpler + fully
-  // in-memory, so the smoke forces isDesktopApp=false and drives handleCallback via the router.
   const desktop = opts.desktop ?? false;
   (obsidian.Platform as unknown as typeof PlatformType & { isDesktopApp: boolean }).isDesktopApp =
     desktop;
@@ -104,7 +102,6 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
 
   return {
     plugin,
-    auth,
     vault,
     router,
     platform,
@@ -115,24 +112,11 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
   };
 }
 
-// Drive a full obsidian:// sign-in against the fakes: startSignIn -> capture the authorize URL ->
-// mint a code at the fake AS -> feed the callback back through the plugin's protocol handler.
+// Sign in as a user does: click Sign in, then save a good memory token.
 export async function signIn(h: Handles): Promise<void> {
-  type SignInPlugin = {
-    openSignIn: () => void;
-    auth: { handleCallback: (p: Record<string, string>) => Promise<void> };
-  };
-  const p = h.plugin as unknown as SignInPlugin;
-  const before = h.openedUrls.length;
-  p.openSignIn();
-  await vi.waitFor(() => {
-    if (h.openedUrls.length <= before) throw new Error('no authorize URL yet');
-  });
-  const authorizeUrl = new URL(h.openedUrls[h.openedUrls.length - 1]);
-  const clientId = authorizeUrl.searchParams.get('client_id') ?? '';
-  const state = authorizeUrl.searchParams.get('state') ?? '';
-  const codeChallenge = authorizeUrl.searchParams.get('code_challenge') ?? '';
-  const redirectUri = authorizeUrl.searchParams.get('redirect_uri') ?? '';
-  const { code } = h.auth.authorize({ clientId, codeChallenge, state, redirectUri });
-  await p.auth.handleCallback({ code, state });
+  h.plugin.openSignIn();
+  const ok = await (h.plugin as unknown as { saveToken(t: string): Promise<boolean> }).saveToken(
+    GOOD_TOKEN
+  );
+  if (!ok) throw new Error('token sign-in failed');
 }

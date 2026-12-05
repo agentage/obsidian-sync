@@ -16,15 +16,11 @@ export interface SettingsHost {
   chooseMemory(): void;
   /** The site host every origin derives from this session (drives the non-prod banner). */
   activeSiteFqdn(): string;
-  /** The sign-in probe found the platform host: show the token field instead of OAuth. */
+  /** Sign in was clicked: show the token field. */
   wantsToken(): boolean;
-  /** Signed in (or signing in) with a memory token on the platform host. */
-  usesToken(): boolean;
   connectUrl(): string;
   /** Check the pasted token against the server, then keep it in secret storage. */
   saveToken(raw: string): Promise<boolean>;
-  /** Leave the token path and sign in with OAuth in the browser. */
-  signInWithBrowser(): void;
 }
 
 export class AgentageMemorySettingTab extends PluginSettingTab {
@@ -76,11 +72,7 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
     if (this.host.isSignedIn()) {
       connect
         .setName('Connected to Agentage')
-        .setDesc(
-          this.host.usesToken()
-            ? 'Signed in with a memory token. It is stored privately on this device.'
-            : 'Your account is linked. The sign-in token is stored privately on this device.'
-        )
+        .setDesc('Signed in with a memory token. It is stored privately on this device.')
         .addButton((b) =>
           b
             .setWarning()
@@ -162,9 +154,6 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
           .setCta()
           .setButtonText('Save token')
           .onClick(() => void this.host.saveToken(value))
-      )
-      .addButton((b) =>
-        b.setButtonText('Sign in with browser').onClick(() => this.host.signInWithBrowser())
       );
     row.descEl.createDiv().createEl('a', {
       text: 'Make a token on the connect page',
