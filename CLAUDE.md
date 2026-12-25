@@ -12,7 +12,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Architecture (`src/`)
 
-- **Config** — `settings.ts` (pure model mirroring memory-core `vaults.json`), `settings-tab.ts` (the page: Connect · Setup sync · Expose local/remote MCP · MCP address · config file), `vaults-config.ts` (merge-preserving `~/.agentage/vaults.json` writer; desktop, atomic).
+- **Config** — `settings.ts` (pure model mirroring memory-core `vaults.json`), `settings-tab.ts` (the page: sign in · memory chooser · connect link), `vaults-config.ts` (merge-preserving `~/.agentage/vaults.json` writer; desktop, atomic; no caller today).
 - **Auth** (`auth/`) — `secret-store.ts` (the `SecretStore` interface), `memory-token.ts` (pasted memory token in secret storage, bound to its site), `old-session.ts` (blanks a browser sign-in kept from before the cut, on load, with no request).
 - **Git** (`git/`) — `git-client.ts` (DI clone/fetch/pull/push/merge; full single-branch, token-in-header, **never force**), `merge-note.ts` (split-YAML field-LWW + diff3 body), `backup-ref.ts`, `http-requesturl.ts` (requestUrl `HttpClient`), `vault-fs.ts` (`vault.adapter` fs-shim — **wired as the git fs on every platform**; no `node:fs` on the sync path), `stream-utils.ts`, `git-test-server.ts` (test-only `git-http-backend`).
 - **Layout** — `layout.ts` (every URL on the one `platform.<site>` host; the git endpoint host must be the site or a subdomain), `memory-list.ts` (memory list body). The Sign in click shows the token field and makes no request.

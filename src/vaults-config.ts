@@ -1,7 +1,7 @@
-import { type McpScope, type VaultEntryPreview, type VaultsConfigPreview } from './settings';
+import { type VaultEntryPreview, type VaultsConfigPreview } from './settings';
 
 // Reads/writes the real memory-core config at ~/.agentage/vaults.json (desktop only).
-// The plugin owns only the keys the UI controls (path, origin presence + remote, mcp,
+// The plugin owns only the keys the UI controls (path, origin presence + remote,
 // default) and PRESERVES everything else in the entry — so hand-edits in the file
 // (interval, ignore, a custom remote URL, extra keys) survive plugin writes.
 // Other vaults (CLI-managed) are untouched. Writes are atomic (tmp + rename).
@@ -18,7 +18,6 @@ export interface ApplyArgs {
   syncEnabled: boolean;
   /** desired remote ('' = keep whatever the file has, else default to "agentage"). */
   remote: string;
-  mcp: McpScope[];
 }
 
 export interface ApplyResult {
@@ -68,8 +67,6 @@ export const applyVaultsConfig = async (args: ApplyArgs): Promise<ApplyResult> =
     const cur: VaultEntryPreview = config.vaults[args.name] ?? {};
     const next: VaultEntryPreview = { ...cur };
     next.path = args.path;
-    if (args.mcp.length) next.mcp = [...args.mcp];
-    else delete next.mcp;
     if (args.syncEnabled) {
       const prev: { remote?: string; interval?: number; ignore?: string[] } =
         Array.isArray(cur.origin) && cur.origin[0] ? cur.origin[0] : {};

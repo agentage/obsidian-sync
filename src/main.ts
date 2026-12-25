@@ -588,7 +588,6 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
       path: s.path.trim() || this.vaultRootPath(),
       syncEnabled: s.syncEnabled,
       remote: s.origin.remote,
-      mcp: s.mcp,
     });
     if (res.ok) {
       s.writtenVaultName = name;
@@ -601,7 +600,6 @@ export default class AgentageMemoryPlugin extends Plugin implements SettingsHost
     const data = (await this.loadData()) as Partial<AgentageMemorySettings> | null;
     this.settings = { ...DEFAULT_SETTINGS, ...data };
     this.settings.origin = { ...DEFAULT_SETTINGS.origin, ...this.settings.origin };
-    if (!Array.isArray(this.settings.mcp)) this.settings.mcp = [...DEFAULT_SETTINGS.mcp];
   }
 
   async saveSettings(): Promise<void> {
