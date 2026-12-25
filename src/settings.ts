@@ -2,8 +2,6 @@
 // (config/config.ts + contract/types.ts). One Obsidian vault == one memory-core
 // vault entry. Pure (no `obsidian` import) so it stays unit-testable.
 
-export type McpScope = 'local' | 'remote';
-
 export interface OriginSettings {
   /** Remote git URL, e.g. https://platform.agentage.io/<user>/<vault>.git */
   remote: string;
@@ -26,8 +24,6 @@ export interface AgentageMemorySettings {
   /** Turn on background sync to the remote (origin). */
   syncEnabled: boolean;
   origin: OriginSettings;
-  /** Which scopes are exposed over MCP. */
-  mcp: McpScope[];
   /** Dir holding vaults.json (memory-core: AGENTAGE_CONFIG_DIR or ~/.agentage). */
   configDir: string;
   /** Plugin-local - the vault name last written to vaults.json, for renames. */
@@ -62,7 +58,6 @@ export const DEFAULT_SETTINGS: AgentageMemorySettings = {
   // ignore starts empty; the sync engine ignores the config folder dynamically via
   // Vault#configDir (it is user-configurable, never hardcode '.obsidian').
   origin: { remote: AGENTAGE_REMOTE, interval: 5, ignore: [] },
-  mcp: ['remote'], // expose to AI apps over MCP by default (local MCP is out of scope here)
   configDir: '~/.agentage',
   writtenVaultName: '',
   siteFqdn: '',
@@ -109,7 +104,6 @@ export const parseIgnore = (input: string): string[] =>
 export interface VaultEntryPreview {
   origin?: { remote: string; interval?: number; ignore?: string[] }[];
   path?: string;
-  mcp?: McpScope[];
 }
 
 export interface VaultsConfigPreview {
@@ -132,7 +126,6 @@ export const buildVaultEntry = (
     if (s.origin.ignore.length) o.ignore = [...s.origin.ignore];
     entry.origin = [o];
   }
-  if (s.mcp.length) entry.mcp = [...s.mcp];
   return entry;
 };
 

@@ -52,3 +52,13 @@ describe('memory management', () => {
     expect(h.platform.memories.map((m) => m.name)).toContain('newmem');
   });
 });
+
+describe('settings saved by an older version', () => {
+  let h: Handles;
+  afterEach(async () => h.teardown());
+
+  it('15. a data.json with the old mcp field still loads', async () => {
+    h = await bootReady({ data: { vault: 'work', mcp: ['remote'] } });
+    expect(h.plugin.settings.vault).toBe('work');
+  });
+});

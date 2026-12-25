@@ -21,6 +21,8 @@ export interface BootOptions {
   desktop?: boolean; // Platform.isDesktopApp
   /** Old browser sign-in secrets to seed before load (a session from before the cut). */
   seedSecrets?: Record<string, string>;
+  /** Saved data.json content to load. */
+  data?: Record<string, unknown>;
 }
 
 export interface Handles {
@@ -85,6 +87,7 @@ export async function bootPlugin(opts: BootOptions = {}): Promise<Handles> {
   const app = makeFakeApp(vault, secrets) as unknown as App;
   const manifest = { id: 'agentage-memory', version: '0.0.0' } as unknown as PluginManifest;
   const plugin = new AgentageMemoryPlugin(app, manifest);
+  if (opts.data) plugin.loadData = () => Promise.resolve(opts.data);
   await plugin.onload();
 
   const teardown = async (): Promise<void> => {

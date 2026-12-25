@@ -32,10 +32,7 @@ describe('settings helpers', () => {
   });
 
   it('buildVaultsConfig omits origin when sync off, includes when on', () => {
-    const off = buildVaultsConfig(
-      s({ vaultName: 'p', syncEnabled: false, mcp: ['local'] }),
-      '/root'
-    );
+    const off = buildVaultsConfig(s({ vaultName: 'p', syncEnabled: false }), '/root');
     expect(off.$schema).toBeUndefined();
     expect(off.vaults.p.origin).toBeUndefined();
     expect(off.vaults.p.path).toBe('/root');
@@ -44,7 +41,6 @@ describe('settings helpers', () => {
         vaultName: 'p',
         syncEnabled: true,
         origin: { remote: 'agentage', interval: 5, ignore: [] },
-        mcp: ['local'],
       }),
       '/root'
     );

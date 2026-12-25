@@ -40,7 +40,6 @@ From the [latest release](https://github.com/agentage/obsidian-sync/releases/lat
 
 - **Sign in to Agentage / Disconnect** - sign in or out.
 - **Memory** - the memory this vault syncs into; change it or create one via the chooser.
-- **Expose remote MCP** - let AI apps read and write this memory (on by default).
 
 ## Privacy & network use
 

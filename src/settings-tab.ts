@@ -1,17 +1,13 @@
-import { type App, PluginSettingTab, Setting, debounce } from 'obsidian';
-import { PROD_SITE_FQDN, validateSettings, type AgentageMemorySettings } from './settings';
-import type { ApplyResult } from './vaults-config';
+import { type App, PluginSettingTab, Setting } from 'obsidian';
+import { PROD_SITE_FQDN, type AgentageMemorySettings } from './settings';
 
 // What the settings page needs from the plugin (avoids a circular import on main).
 export interface SettingsHost {
   settings: AgentageMemorySettings;
-  saveSettings(): Promise<void>;
   vaultRootPath(): string;
-  isDesktop: boolean;
   openSignIn(): void;
   isSignedIn(): boolean;
   disconnect(): Promise<void>;
-  applyConfig(): Promise<ApplyResult>;
   /** Open the memory chooser popup (pick an existing memory or create a new one). */
   chooseMemory(): void;
   /** The site host every origin derives from this session (drives the non-prod banner). */
@@ -25,33 +21,15 @@ export interface SettingsHost {
 
 export class AgentageMemorySettingTab extends PluginSettingTab {
   private host: SettingsHost;
-  private status?: HTMLElement;
-  private writeDebounced: () => void;
 
   constructor(app: App, host: SettingsHost) {
     super(app, host as unknown as never);
     this.host = host;
-    this.writeDebounced = debounce(() => void this.write(), 700, true);
-  }
-
-  /** On any change: persist plugin data now, write vaults.json debounced. */
-  private touch(): void {
-    void this.host.saveSettings();
-    this.writeDebounced();
-  }
-
-  private async write(): Promise<void> {
-    if (validateSettings(this.host.settings).length) return this.setStatus('Not saved yet.', 'err');
-    if (!this.host.isDesktop) return this.setStatus('Saved in the app.', 'muted');
-    this.setStatus('Saving…', 'muted');
-    const res = await this.host.applyConfig();
-    this.setStatus(res.ok ? 'Saved' : `Couldn’t save: ${res.error}`, res.ok ? 'ok' : 'err');
   }
 
   display(): void {
     const { containerEl } = this;
     const s = this.host.settings;
-    this.status = undefined;
     containerEl.empty();
     containerEl.addClass('ams-settings');
 
@@ -113,18 +91,6 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
         );
     }
 
-    // ---- AI access over MCP (signed-in only; on by default) ----
-    if (this.host.isSignedIn()) {
-      new Setting(containerEl)
-        .setName('Expose remote MCP')
-        .setDesc('Let AI apps anywhere - Claude, ChatGPT, Cursor - read and write your notes.')
-        .addToggle((t) =>
-          t.setValue(s.mcp.includes('remote')).onChange((v) => this.setScope('remote', v))
-        );
-    }
-
-    this.status = containerEl.createDiv({ cls: 'ams-status' });
-
     // ---- How to connect AI apps over MCP (only meaningful once signed in) ----
     if (this.host.isSignedIn()) {
       const docs = containerEl.createEl('p', { cls: 'ams-hint' });
@@ -158,22 +124,6 @@ export class AgentageMemorySettingTab extends PluginSettingTab {
     row.descEl.createDiv().createEl('a', {
       text: 'Make a token on the connect page',
       href: this.host.connectUrl(),
-    });
-  }
-
-  /** Add/remove an MCP scope, then persist. */
-  private setScope(scope: 'local' | 'remote', on: boolean): void {
-    const s = this.host.settings;
-    s.mcp = on ? Array.from(new Set([...s.mcp, scope])) : s.mcp.filter((x) => x !== scope);
-    this.touch();
-  }
-
-  private setStatus(text: string, kind: 'ok' | 'err' | 'muted'): void {
-    if (!this.status) return;
-    this.status.empty();
-    this.status.createDiv({
-      cls: `ams-status-line ams-${kind}`,
-      text: kind === 'ok' ? `✓ ${text}` : text,
     });
   }
 }
