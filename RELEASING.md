@@ -6,11 +6,11 @@ tag == manifest version). `.github/workflows/release.yml` builds and publishes i
 
 ## Release train (default)
 
-Friday train v3 (canon: vault `playbooks/friday-release-train.md`). No cron in this repo,
+Friday train v3 (canon: vault `playbooks/friday-release-train.md`). A daily cron in this repo,
 no direct push to `master`.
 
-1. **`prepare-release.yml`** (`workflow_dispatch`, input `bump` = auto/patch/minor/major;
-   dispatched by agentage/automation on Fridays or by hand). Skips if a `release/*` PR is
+1. **`prepare-release.yml`** (daily cron, or `workflow_dispatch` with input `bump` =
+   auto/patch/minor/major). Skips if a `release/*` PR is
    open or nothing releasable landed since the last bare tag; otherwise bumps
    `package.json` + `manifest.json` + `versions.json` and opens PR
    `chore(release): X.Y.Z` with auto-merge armed (authored with `PAT_TOKEN`, so the CI
