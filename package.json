@@ -40,7 +40,7 @@
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.12",
-    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitest/coverage-v8": "^5.1.2",
     "builtin-modules": "^5.5.0",
@@ -57,8 +57,8 @@
   },
   "dependencies": {
     "diff3": "^0.0.4",
-    "isomorphic-git": "1.45.16",
-    "js-yaml": "^5.6.1"
+    "isomorphic-git": "1.47.0",
+    "js-yaml": "^5.6.2"
   },
   "overrides": {
     "eslint-plugin-n": {
